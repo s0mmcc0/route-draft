@@ -8,11 +8,11 @@ import com.routedraft.entity.Lesson;
 import com.routedraft.repository.LessonRepository;
 import com.routedraft.service.infrastructure.YoutubeClient;
 import com.routedraft.util.PdfGenerator;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -44,8 +44,15 @@ class LessonServiceTest {
     @Mock
     PdfGenerator pdfGenerator;
 
-    @InjectMocks
     LessonService lessonService;
+
+    @BeforeEach
+    void setUp() {
+        // #12 3단계: YouTube 매핑이 MotivationVideoService로 분리되어 객체 연결 방식만 변경.
+        // 가짜 YoutubeClient를 넣은 실제 MotivationVideoService를 사용하므로 검증 내용은 그대로 유지된다.
+        MotivationVideoService motivationVideoService = new MotivationVideoService(youtubeClient);
+        lessonService = new LessonService(lessonRepository, motivationVideoService, pdfGenerator);
+    }
 
     @Test
     @DisplayName("교사 입력값과 AI 응답이 Lesson 엔티티에 매핑되어 저장된다")
