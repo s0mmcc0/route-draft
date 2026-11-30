@@ -2,13 +2,15 @@ package com.routedraft.mapper;
 
 import com.routedraft.dto.LessonCreateRequest;
 import com.routedraft.dto.LessonResponse;
+import com.routedraft.dto.MotivationVideo;
 import com.routedraft.entity.Lesson;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 교사 입력값(LessonCreateRequest)과 AI 응답(LessonResponse)을 Lesson 엔티티로 변환한다.
+ * 교사 입력값, AI 응답, 동기유발 영상 결과를 Lesson 엔티티와 응답 DTO로 변환한다.
  * 외부 의존성이 없는 순수 변환 로직만 담당한다. (#12)
  */
 public final class LessonMapper {
@@ -86,6 +88,57 @@ public final class LessonMapper {
         }
 
         lesson.setActivitySheet(response.studentActivitySheet());
+    }
+
+    /**
+     * 동기유발 영상 검색 결과를 엔티티에 반영한다.
+     */
+    public static void applyVideo(Lesson lesson, MotivationVideo video) {
+        lesson.setYoutubeVideoId(video.videoId());
+        lesson.setYoutubeVideoTitle(video.title());
+        lesson.setYoutubeThumbnailUrl(video.thumbnailUrl());
+        lesson.setYoutubeSearchUrl(video.url());
+    }
+
+    /**
+     * AI 응답에 동기유발 영상 결과를 반영한 최종 응답을 만든다.
+     * 첫 번째 교육 채널만 실제 영상 정보로 교체하고, 나머지 채널은 그대로 유지한다.
+     */
+    public static LessonResponse toResponse(LessonResponse aiResponse, MotivationVideo video) {
+        LessonResponse.MotivationAssets assets = aiResponse.motivationAssets();
+
+        List<LessonResponse.ChannelLinkAsset> updatedEducationSources = new ArrayList<>();
+        if (assets != null && assets.educationChannelSources() != null && !assets.educationChannelSources().isEmpty()) {
+            LessonResponse.ChannelLinkAsset firstChannel = assets.educationChannelSources().get(0);
+
+            updatedEducationSources.add(new LessonResponse.ChannelLinkAsset(
+                    firstChannel.channelName(),
+                    video.title() != null ? video.title() : firstChannel.videoTitle(),
+                    video.url(),
+                    video.videoId(),
+                    video.thumbnailUrl()
+            ));
+
+            for (int i = 1; i < assets.educationChannelSources().size(); i++) {
+                updatedEducationSources.add(assets.educationChannelSources().get(i));
+            }
+        }
+
+        return new LessonResponse(
+                aiResponse.lessonTitle(),
+                aiResponse.learningObjectives(),
+                aiResponse.environmentSetup(),
+                aiResponse.lessonFlow(),
+                aiResponse.studentActivitySheet(),
+                new LessonResponse.MotivationAssets(
+                        assets != null ? assets.recommendedKeywords() : null,
+                        updatedEducationSources,
+                        assets != null ? assets.newsChannelSources() : null,
+                        assets != null ? assets.realWorldStory() : null
+                ),
+                aiResponse.advancedLearning(),
+                aiResponse.remedialAssignment()
+        );
     }
 
     private static String convertFlowStepsToText(List<LessonResponse.FlowStep> steps) {
